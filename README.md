@@ -46,19 +46,21 @@ flowchart TD
 
 **Agent = Model + Harness.** Model hỗ trợ nhận dạng ý định, lập kế hoạch, sinh nội dung và workflow nháp. Harness thực thi các ràng buộc, quản lý context/state, điều phối công cụ, kiểm tra quyền, phê duyệt, kiểm chứng, phục hồi và quan sát hệ thống. Workflow đã publish được thực thi bằng engine tất định.
 
-### Công nghệ đề xuất (chưa cài đặt hoặc chốt phiên bản)
+### Technology Stack V1 (đã chốt thiết kế, chưa cài đặt hoặc pin phiên bản)
 
 | Thành phần | Định hướng |
 | --- | --- |
-| Frontend | React, TypeScript |
-| Backend | Python, FastAPI, Pydantic, LangGraph |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Agent / workflow | LangGraph Supervisor + deterministic DSL/DAG engine |
 | State, memory, RAG | PostgreSQL, pgvector |
-| Worker / scheduler | PostgreSQL job queue hoặc Redis |
+| Worker / scheduler | Celery, Redis broker, Beat + PostgreSQL trigger registry |
 | Integration | MCP SDK, REST adapters, Mock ERP trước, ERPNext sandbox sau, Mailpit |
-| Observability | OpenTelemetry, structured JSON logs, Prometheus, Grafana |
-| Infrastructure | Docker Compose trước, Kubernetes khi có nhu cầu |
+| Observability | OpenTelemetry, Jaeger, structured JSON logs, Prometheus, Grafana |
+| CI/CD | GitHub Actions, GHCR, Jenkins |
+| Infrastructure | Docker Compose trước, Kubernetes/Helm khi có nhu cầu |
 
-Ưu tiên modular monolith kết hợp worker. Nhà cung cấp LLM, queue, hosting và các phiên bản cụ thể sẽ được chốt theo yêu cầu, chi phí và kết quả thử nghiệm.
+Chọn phương án B: nền tảng AI độc lập, modular monolith kết hợp worker, ERPNext là connector bên ngoài (không fork ERP). Mock ERP cho P1, tích hợp ERPNext sandbox P2; P0 chỉ khảo sát khi được phép. Nhà cung cấp LLM, hosting và phiên bản cụ thể sẽ được chốt theo yêu cầu, chi phí và kết quả thử nghiệm. Xem chi tiết trong tài liệu stack và kiến trúc.
 
 ## 4. Phạm vi use case
 
@@ -120,7 +122,7 @@ AI-Business-Automation-Platform/
 │   ├── docker/                     # Docker build/config
 │   └── kubernetes/                 # Kubernetes manifests (giai đoạn sau)
 ├── docs/
-│   └── design/                     # Hai tài liệu đặc tả
+│   └── design/                     # Đặc tả gốc, stack, kiến trúc và design patterns
 ├── docker-compose.yml              # Placeholder, chưa cấu hình dịch vụ
 ├── AGENTS.md                       # Quy tắc làm việc trong repository
 └── README.md
@@ -134,6 +136,9 @@ AI-Business-Automation-Platform/
 | --- | --- |
 | [AI_Business_Automation_Platform_Specification.md](docs/design/AI_Business_Automation_Platform_Specification.md) | Định hướng sản phẩm, phạm vi, kiến trúc, use case và roadmap tổng thể. |
 | [AI_Business_Automation_Platform_Detailed_Requirements_v1.md](docs/design/AI_Business_Automation_Platform_Detailed_Requirements_v1.md) | Hợp đồng kỹ thuật, độ phủ harness, tiêu chí nghiệm thu, observability và evaluation. |
+| [TECHNOLOGY_STACK.md](docs/design/TECHNOLOGY_STACK.md) | Stack V1, lý do chọn, giới hạn và công nghệ hoãn. |
+| [SYSTEM_ARCHITECTURE.md](docs/design/SYSTEM_ARCHITECTURE.md) | Module, runtime, dữ liệu, bảo mật, telemetry và CI/CD. |
+| [DESIGN_PATTERNS.md](docs/design/DESIGN_PATTERNS.md) | Mẫu pattern, chuẩn code sạch, nghiệp vụ và checklist review. |
 
 Khi có khác biệt về tiêu chí, phase hoặc yêu cầu nghiệm thu, ưu tiên tài liệu yêu cầu chi tiết và xác nhận với chủ dự án trước khi thay đổi quyết định thiết kế.
 
