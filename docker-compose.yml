@@ -1,0 +1,3 @@
+# Reserved for Docker Compose configuration.
+# Scaffold only: no services are defined yet.
+# Do not run docker compose until implementation is authorized.
