@@ -1,0 +1,4 @@
+# Shell scripts run on Linux GitHub/Jenkins agents even when edited on Windows.
+*.sh text eol=lf
+Dockerfile* text eol=lf
+Jenkinsfile text eol=lf

@@ -1,0 +1,23 @@
+# Local environment / credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python and frontend build/test outputs
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# CI/CD training artifacts and local data
+build-artifacts/
+release/jenkins-release.txt
+lab-release-evidence.txt
