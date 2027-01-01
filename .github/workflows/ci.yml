@@ -1,0 +1,110 @@
+name: Foundation CI and training image
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [dev, master]
+  workflow_dispatch:
+
+# PRs only get read access; publishing is a separate trusted job.
+permissions:
+  contents: read
+
+jobs:
+  validate-build:
+    name: Validate and smoke-test training image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate repository foundation
+        run: python3 infrastructure/ci/validate_foundation.py
+      - name: Check deployment script syntax
+        run: bash -n infrastructure/jenkins/lab-release.sh
+      - name: Build training image
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t ai-platform-training:ci infrastructure/ci/training-image
+      - name: Run container smoke test
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f ai-platform-ci-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name ai-platform-ci-smoke --read-only --cap-drop ALL \
+            --security-opt no-new-privileges ai-platform-training:ci
+          for attempt in {1..20}; do
+            if docker exec ai-platform-ci-smoke python -c 'import json, urllib.request; r=urllib.request.urlopen("http://127.0.0.1:8080/healthz", timeout=2); assert json.load(r)["status"] == "ok"'; then
+              echo 'Training fixture smoke test passed.'
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs ai-platform-ci-smoke
+          exit 1
+      - name: Export exact tested image
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master')
+        run: |
+          mkdir -p build-artifacts
+          docker save ai-platform-training:ci -o build-artifacts/training-image.tar
+      - name: Upload tested image
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master')
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-training-image
+          path: build-artifacts/training-image.tar
+          if-no-files-found: error
+          retention-days: 1
+      - name: Explain scope
+        run: echo 'P0 foundation and CI/CD training fixture only. No application/UC/eval/security acceptance result.' >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish verified training image to GHCR
+    needs: validate-build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-training-image
+          path: build-artifacts
+      - name: Load and publish image (no rebuild)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-training"
+          tag="${image}:${GITHUB_SHA}"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker load -i build-artifacts/training-image.tar
+          docker tag ai-platform-training:ci "$tag"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$tag" | tee push-output.txt
+          digest=$(awk '/digest: sha256:/ {for(i=1;i<NF;i++) if($i=="digest:") print $(i+1)}' push-output.txt | tail -1)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          digest_ref="${image}@${digest}"
+          docker pull "$digest_ref"
+          [[ $(docker image inspect "$digest_ref" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') == "$GITHUB_SHA" ]]
+          mkdir -p release
+          printf 'IMAGE_REF=%s\nIMAGE_DIGEST=%s\nSOURCE_COMMIT=%s\nCI_RUN_ID=%s\n' "$digest_ref" "$digest" "$GITHUB_SHA" "$GITHUB_RUN_ID" > release/jenkins-release.txt
+          {
+            echo '### Jenkins training release (copy after successful CI)'
+            echo '```text'
+            cat release/jenkins-release.txt
+            echo '```'
+            echo 'Training image only — not a production application release.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload release metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: jenkins-release
+          path: release/jenkins-release.txt
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,35 @@
+name: ai-platform-jenkins-lab
+
+services:
+  controller:
+    image: jenkins/jenkins:lts-jdk21
+    ports:
+      - '127.0.0.1:8081:8080'
+    volumes:
+      - controller-data:/var/jenkins_home
+    restart: unless-stopped
+
+  # Local trusted lab only. Docker socket access grants powerful host privileges.
+  # Do not start this profile or run untrusted PRs until the owner accepts that risk.
+  agent:
+    profiles: [trusted-agent]
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    user: '0:0'
+    environment:
+      JENKINS_URL: http://controller:8080
+      JENKINS_AGENT_NAME: docker-lab
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+      JENKINS_WEB_SOCKET: 'true'
+      JENKINS_SECRET: ${JENKINS_AGENT_SECRET:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - agent-data:/home/jenkins/agent
+    depends_on:
+      - controller
+    restart: unless-stopped
+
+volumes:
+  controller-data:
+  agent-data:

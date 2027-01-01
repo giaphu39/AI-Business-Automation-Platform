@@ -165,7 +165,7 @@ Khi có khác biệt về tiêu chí, phase hoặc yêu cầu nghiệm thu, ưu 
 
 ## 9. Khởi chạy
 
-Chưa có ứng dụng, dependencies, database migrations, container services hoặc lệnh chạy khả dụng. Không chạy Docker Compose ở thời điểm này. Hướng dẫn setup, cấu hình môi trường, seed/reset, test và deployment sẽ được bổ sung theo từng phase.
+Chưa có ứng dụng AI, dependencies ứng dụng, migrations hoặc application Docker Compose khả dụng. Không chạy root Docker Compose tại thời điểm này. Đã chuẩn bị CI/CD training fixture độc lập với GitHub Actions, GHCR, Jenkins local, PR/issue templates để học P0; đây không phải triển khai hoặc nghiệm thu UC. Xem [CI_CD_LAB.md](docs/guide/CI_CD_LAB.md) để thực hành thủ công (Jenkins agent Docker socket có cảnh báo và profile opt-in). Hướng dẫn setup ứng dụng, seed/reset, tests/deployment sẽ được bổ sung theo từng phase.
 
 ## 10. Quy trình phát triển
 
